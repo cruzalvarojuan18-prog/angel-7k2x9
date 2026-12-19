@@ -174,6 +174,7 @@ h1,h2,h3,p{margin-top:0}
 }
 .mini.principal{background:var(--coral);border-color:var(--coral)}
 .nota{font-size:.85rem;opacity:.8;margin:0 0 18px}
+.sec{margin:28px 0 6px;font-size:1.25rem;font-weight:700}
 .solo-lectores{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
 @media (prefers-reduced-motion:reduce){
@@ -187,7 +188,7 @@ h1,h2,h3,p{margin-top:0}
   <div id="vista"></div>
   <noscript><p class="estado">Necesitas activar JavaScript para abrir tu papelito.</p></noscript>
 </main>
-<script>window.__ANGEL__={"modo":"persona","personas":[{"i":150000,"s":"ECIQOXM2Dimw59trEB6k2Q==","n":"7EXgEJ4eJrAVabc7","c":"LDQqgDIuvTCqmTmpvHppLgBN4uBhGj/QgV4n+YvXG9zM4unGzNwXMDputP1n7dF97GlLaNLGc8YF5J+5z0zMIJukupR6ytrxqK1ApUrIY9B748fLrnYRrLHPcahQBkYahLik8kG+HOaTljvgp24kPsiotbiMY+pOypKf6qcxf1l/k1reZQSE5XWib0l+FwuGe803HD5HD4fAnlR3wEW8/SYWDpPSS0Ec5Hm9tPN4oWk="}]};</script>
+<script>window.__ANGEL__={"modo":"persona","personas":[{"i":150000,"s":"hVvYiQtMhW1AK6VzN81QVA==","n":"Qnndh3eX74hKNbLx","c":"rpgvWReeYIFT3g4zzgwnhUO+NnpK9jRYBoY3/Ism6f0c9L8YaKRr5OT//PcSf5i/oMzhEyIqe+VDlQX6obSTn438h/ka57X6UR3QLWndP/QjQPy/QCBquPJ6+iN3xUMS50cnX3s/7+SN2AqA+eQ+PzQYobTv8XITvdCoa0V7Xja/OaOjbGfJ+tCXSD7S6wDaJcSNeAANSFJQgfaAKGKMG5VlVpeGzK7Se5SWrPPluJc="}]};</script>
 <script>
 (() => {
 'use strict';
@@ -214,8 +215,9 @@ const montar = (...nodos) => vista.replaceChildren(...nodos);
 const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 const normalizar = s => String(s || '').toUpperCase().replace(/O/g, '0').replace(/[IL]/g, '1').replace(/[^0-9A-Z]/g, '');
 const formatear = s => (s.match(/.{1,4}/g) || []).join('-');
-const mensaje = (nombre, url) =>
-  `Hola, ${nombre}. Ya está listo el sorteo del Juego de el Ángel. Para saber a quién te toca darle regalo, abre tu papelito aquí: ${url}. Este link es solo para ti. Ábrelo cuando nadie te esté viendo.`;
+const mensaje = (nombre, url, rev) => rev
+  ? `Hola, ${nombre}. Terminó el Juego de el Ángel. Para descubrir quién fue tu ángel, abre aquí: ${url}. Este link es solo para ti. Ábrelo cuando nadie te esté viendo.`
+  : `Hola, ${nombre}. Ya está listo el sorteo del Juego de el Ángel. Para saber a quién te toca darle regalo, abre tu papelito aquí: ${url}. Este link es solo para ti. Ábrelo cuando nadie te esté viendo.`;
 
 async function abrir(blob, secreto) {
   const base = await crypto.subtle.importKey('raw', enc.encode(secreto), 'PBKDF2', false, ['deriveKey']);
@@ -270,12 +272,14 @@ function vistaCodigo(error) {
 }
 
 function vistaPapelito(datos) {
+  const rev = datos.t === 'rev';
+  const etiqueta = rev ? 'Tu ángel fue' : 'Te tocó';
   let abierto = false;
   let temporizador = null;
   const nombre = h('span', { class: 'nombre' });
   const oculto = h('span', { class: 'oculto' }, 'Que no te vea nadie');
   const revelado = h('span', { class: 'revelado', 'aria-hidden': 'true' },
-    h('span', { class: 'et' }, 'Te tocó'), nombre);
+    h('span', { class: 'et' }, etiqueta), nombre);
   const boton = h('button', { class: 'papelito', type: 'button' }, oculto, revelado);
   const pista = h('p', { class: 'pista' }, 'Toca otra vez para ocultarlo.');
   const anuncio = h('p', { class: 'solo-lectores', role: 'status', 'aria-live': 'polite' });
@@ -289,7 +293,7 @@ function vistaPapelito(datos) {
       pista.setAttribute('data-visible', '');
       oculto.setAttribute('aria-hidden', 'true');
       revelado.removeAttribute('aria-hidden');
-      anuncio.textContent = 'Te tocó ' + datos.d;
+      anuncio.textContent = etiqueta + ' ' + datos.d;
     } else {
       boton.removeAttribute('data-abierto');
       pista.removeAttribute('data-visible');
@@ -304,7 +308,9 @@ function vistaPapelito(datos) {
 
   montar(
     h('h1', { class: 'para' }, h('span', { class: 'et' }, 'Para: '), datos.p),
-    h('p', { class: 'frase' }, '“Que tu regalo sea lo que sientes por la otra persona”'),
+    h('p', { class: 'frase' }, rev
+      ? '“Hoy se descubre quién fue tu ángel”'
+      : '“Que tu regalo sea lo que sientes por la otra persona”'),
     h('p', { class: 'aviso' }, 'Ábrelo cuando nadie te esté viendo.'),
     boton, pista, anuncio
   );
@@ -353,9 +359,9 @@ function botonCopiar(rotulo, obtener) {
 
 function vistaPanel(lista) {
   const base = location.href.split(/[?#]/)[0].replace(/[^/]*$/, '');
-  const filas = lista.map(({ n, f, c }) => {
+  const fila = ({ n, f, c, t }) => {
     const url = base + f + '#' + c;
-    const texto = mensaje(n, url);
+    const texto = mensaje(n, url, t === 'rev');
     return h('section', { class: 'fila' },
       h('h2', {}, n),
       h('p', { class: 'url' }, url),
@@ -369,11 +375,14 @@ function vistaPanel(lista) {
         }, 'WhatsApp')
       )
     );
-  });
+  };
   montar(
     h('h1', { class: 'titulo-sec' }, 'Panel del organizador'),
     h('p', { class: 'nota' }, 'Un enlace por persona. Envía cada uno en privado, no lo reenvíes y no compartas esta pantalla.'),
-    ...filas,
+    ...lista.filter(x => x.t !== 'rev').map(fila),
+    h('h2', { class: 'sec' }, 'Revelación final'),
+    h('p', { class: 'nota' }, 'Envía estos enlaces solo cuando termine el juego: muestran quién fue el ángel de cada persona.'),
+    ...lista.filter(x => x.t === 'rev').map(fila),
     h('button', { class: 'mini', type: 'button', style: 'width:100%', onclick: () => vistaPin() }, 'Cerrar panel')
   );
 }
